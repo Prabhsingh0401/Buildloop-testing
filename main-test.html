@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chromaclock</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inconsolata:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      width: 100vw; height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      overflow: hidden;
+      transition: background 2s ease;
+      font-family: 'Inconsolata', monospace;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.07) 0%, transparent 60%),
+                  radial-gradient(ellipse at 80% 80%, rgba(0,0,0,0.2) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap { position: relative; z-index: 1; text-align: center; }
+
+    .greeting {
+      font-size: 12px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.45);
+      margin-bottom: 4px;
+    }
+
+    .time {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(96px, 22vw, 240px);
+      color: rgba(255,255,255,0.93);
+      letter-spacing: 4px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .time .colon {
+      display: inline-block;
+      animation: blink 1s step-end infinite;
+      opacity: 0.7;
+    }
+
+    @keyframes blink { 50% { opacity: 0.1; } }
+
+    .date {
+      font-size: 13px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.5);
+      margin-top: 6px;
+    }
+
+    .bar-wrap {
+      width: min(360px, 70vw);
+      margin: 28px auto 0;
+      position: relative;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 1.5px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: rgba(255,255,255,0.75);
+      border-radius: 2px;
+      transition: width 1s linear;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+
+    .bar-label span {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: rgba(255,255,255,0.28);
+      text-transform: uppercase;
+    }
+
+    .hue-pill {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: rgba(255,255,255,0.25);
+      text-transform: uppercase;
+      user-select: none;
+    }
+
+    .period-bar {
+      position: fixed;
+      left: 0; bottom: 0;
+      height: 3px;
+      background: rgba(255,255,255,0.22);
+      transition: width 60s linear;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="greeting" id="greeting">Good morning</p>
+    <div class="time" id="timeDisplay">
+      <span id="hh">00</span><span class="colon">:</span><span id="mm">00</span><span class="colon">:</span><span id="ss">00</span>
+    </div>
+    <p class="date" id="dateDisplay"></p>
+    <div class="bar-wrap">
+      <div class="bar-track">
+        <div class="bar-fill" id="secBar" style="width:0%"></div>
+      </div>
+      <div class="bar-label">
+        <span id="secLabel">0s</span>
+        <span>60s</span>
+      </div>
+    </div>
+  </div>
+  <div class="hue-pill" id="huePill"></div>
+  <div class="period-bar" id="periodBar"></div>
+
+  <script>
+    const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const pad = n => String(n).padStart(2,'0');
+
+    function greet(h) {
+      if (h < 5)  return 'Late night';
+      if (h < 12) return 'Good morning';
+      if (h < 17) return 'Good afternoon';
+      if (h < 21) return 'Good evening';
+      return 'Good night';
+    }
+
+    function tick() {
+      const now = new Date();
+      const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+
+      document.getElementById('hh').textContent = pad(h);
+      document.getElementById('mm').textContent = pad(m);
+      document.getElementById('ss').textContent = pad(s);
+      document.getElementById('greeting').textContent = greet(h);
+
+      const d = now.getDay(), date = now.getDate(), mo = now.getMonth();
+      document.getElementById('dateDisplay').textContent =
+        `${DAYS[d]} — ${MONTHS[mo]} ${date}, ${now.getFullYear()}`;
+
+      const pct = Math.round((s / 59) * 100);
+      document.getElementById('secBar').style.width = pct + '%';
+      document.getElementById('secLabel').textContent = s + 's';
+
+      // Hue: full day (0-1440 min) maps to 0-360°
+      const totalMin = h * 60 + m;
+      const hue = Math.round((totalMin / 1440) * 360);
+      const sat = 48 + Math.round((s / 59) * 10);
+      const lum = 22 + Math.round((s / 59) * 4);
+      const hue2 = (hue + 28) % 360;
+      document.body.style.background =
+        `linear-gradient(145deg, hsl(${hue},${sat}%,${lum}%) 0%, hsl(${hue2},${sat-8}%,${lum-6}%) 100%)`;
+
+      document.getElementById('huePill').textContent = `hsl ${hue}°`;
+
+      // Day progress bar
+      const dayPct = Math.round(((h * 3600 + m * 60 + s) / 86400) * 100);
+      document.getElementById('periodBar').style.width = dayPct + '%';
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
